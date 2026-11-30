@@ -69,7 +69,7 @@ with gr.Blocks(title="Carry: caries detection and watch-or-drill triage") as dem
     if examples:
         gr.Examples(examples, [inp, conf], label="Example X-rays from the held-out test set")
     btn.click(predict, [inp, conf], [out_img, out_txt])
-    gr.Markdown("Code and full write-up: [github.com/harnza/Carry-Caries](https://github.com/harnza/Carry-Caries) · Built by Hamza Asdairi")
+    gr.Markdown("Code and full write-up: [github.com/harnza/Carry-Caries](https://github.com/harnza/Carry-Caries)")
 
 if __name__ == "__main__":
     demo.launch()

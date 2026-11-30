@@ -1,29 +1,78 @@
 # Carry
 
-**Caries detection and watch-or-drill triage on panoramic dental X-rays.**
+Find suspected caries on panoramic dental X-rays and sort each lesion into **Watch** (shallow caries) or **Drill** (deep caries).
 
-A deep learning model that flags suspected carious lesions on panoramic radiographs and sorts each one by severity: shallow caries (a candidate to monitor or remineralize) versus deep caries (a candidate for restorative evaluation). Trained on the public DENTEX dataset (MICCAI 2023).
+Commercial dental AI now reads X-rays in thousands of offices, and the most common complaint from dentists is false alarms: cervical burnout, radiolucent fillings and overlapping contacts flagged as decay. A false alarm in a dental chair can turn into a filling. Carry is an open model trained on the public DENTEX dataset, with its false alarms measured and reported rather than hidden.
+
 > Educational research project. Not a medical device and not a diagnostic tool.
 
-## Why
-Commercial dental AI is now in thousands of offices, and with it has come a public argument about whether these tools push patients toward unnecessary treatment. Dentists report the same false alarms again and again: cervical burnout, radiolucent restorations and overlapping contacts read as caries.
+![Training curve](docs/training_curve.png)
 
-Carry asks two questions instead of one:
-1. **Where is the caries?** Detect suspected lesions.
-2. **Watch or drill?** Separate shallow lesions from deep ones, in the spirit of minimal intervention dentistry.
+## Install
 
-It also reports honestly how often the model raises false alarms, because a false alarm in a dental chair can become a filling.
+```bash
+git clone https://github.com/harnza/Carry-Caries.git
+cd Carry-Caries
+pip install -r requirements.txt
+```
 
-## Data
-- **DENTEX** (Hamamci et al., 2023): panoramic X-rays from three institutions, labeled with quadrant, tooth number (FDI) and diagnosis. License CC BY-NC-SA 4.0.
-- Used here: the 705 X-rays with diagnosis labels. Two classes kept: caries (2,189 boxes) and deep caries (578 boxes). Impacted teeth and periapical lesions are ignored.
-- Split by patient, seed 42: 495 train, 105 validation, 105 test. The test set was used once, at the end.
+Training needs a GPU. If you do not have one, use the Colab notebook below (free T4 GPU).
 
-## Method
-- YOLO11-s (pretrained) fine-tuned at 1024 px for 29 epochs (about 30 minutes on a free Colab T4 GPU).
-- Augmentation chosen for radiographs: brightness jitter only (X-rays have no color), horizontal flips (lesions occur on both sides), no vertical flips (upper and lower arches differ).
+## Use
 
-## Results (held-out test set, 105 X-rays, 399 lesions)
+**In Colab (easiest).** Open `notebooks/carry_colab.ipynb`, set the runtime to T4 GPU, and choose Run all. It downloads DENTEX, trains, scores the test set and saves everything to your Google Drive. About 45 minutes.
+
+**From the command line:**
+
+```bash
+python src/prepare_dentex.py --dentex-root /path/to/DENTEX --out data/yolo --mode two
+python src/train.py --data data/yolo/data.yaml --device 0 --time 0.6
+python src/evaluate.py --weights runs/detect/runs/caries_two/weights/best.pt --data data/yolo/data.yaml
+```
+
+`evaluate.py` prints the scores, writes `results/test_report.json`, and saves every X-ray with a miss or a false alarm to `results/misses/` and `results/false_alarms/` (green = dentist's box, red = model's box).
+
+**From Python, on one X-ray:**
+
+```python
+from ultralytics import YOLO
+
+model = YOLO("best.pt")
+r = model.predict("xray.png", imgsz=1024, conf=0.25)[0]
+for box, conf, cls in zip(r.boxes.xyxy, r.boxes.conf, r.boxes.cls):
+    label = {"caries": "Watch", "deep_caries": "Drill"}[model.names[int(cls)]]
+    print(label, round(float(conf), 2), [round(v) for v in box.tolist()])
+```
+
+Each line is one suspected lesion: `Watch` or `Drill`, the confidence, and the box corners in pixels.
+
+**Demo app:** copy `best.pt` into `space/` and run `python space/app.py`. The same app is set up for Hugging Face Spaces (`notebooks/carry_deploy_space.ipynb` publishes it).
+
+Trained weights are not committed: they are derived from DENTEX, which is licensed non-commercial share-alike.
+
+## What it handles
+
+**Three labels on every box.** DENTEX gives each box a quadrant, a tooth number and a diagnosis (`category_id_1/2/3`). `prepare_dentex.py` reads only the diagnosis, and matches it by name ("Caries", "Deep Caries") instead of by id, so a release that reorders the categories does not silently swap classes.
+
+**Images with the same file name.** The DENTEX download includes several folders (quadrant-only, enumeration, unlabeled) whose images reuse names like `train_0.png`. The converter only looks for images next to the diagnosis annotation file, so it never pairs a label with the wrong X-ray. There is a test for this.
+
+**Patient-level split.** Each panoramic is a different patient, so splitting by image keeps the same mouth out of both training and test. Split is 70 / 15 / 15 with a fixed seed, and the test set is scored once, at the end.
+
+**Augmentation that makes sense for radiographs.** X-rays have no color, so hue and saturation jitter are off and only brightness varies. Horizontal flips are on (lesions occur on both sides of the jaw). Vertical flips are off (upper and lower arches look different, and an upside-down jaw is not a realistic image).
+
+**Lenient matching for fuzzy lesions.** Caries has soft edges, and two dentists rarely draw the same box. A prediction counts as a hit at IoU 0.3 instead of the usual 0.5. Both are reported.
+
+## What "watch or drill" means
+
+Caries is demineralization of the tooth. On an X-ray it shows up radiolucent, darker than healthy enamel and dentin, because less mineral absorbs fewer X-rays.
+
+Depth decides treatment. A lesion that has not reached far into dentin can often be monitored or remineralized with fluoride, which is the core of minimal intervention dentistry. A lesion that reaches deep into dentin, toward the pulp, usually needs a restoration. DENTEX annotators labeled these separately as *caries* and *deep caries*, and Carry keeps that split: shallow is **Watch**, deep is **Drill**.
+
+Treat this as a research triage idea, not a treatment call. Panoramic X-rays blur and overlap teeth, so they show depth poorly, and real treatment decisions also depend on the clinical exam, the patient's caries risk and whether the lesion is active.
+
+## Results
+
+Held-out test set: 105 X-rays, 399 lesions, never seen during training.
 
 | Metric | Value |
 |---|---|
@@ -33,39 +82,41 @@ It also reports honestly how often the model raises false alarms, because a fals
 | mAP@50-95 | 0.35 |
 | Lesions found (confidence ≥ 0.25, IoU ≥ 0.3) | 245 of 399 (61%) |
 | False-alarm boxes per X-ray | 1.8 |
-| X-ray level sensitivity (X-rays with caries that got at least one flag) | 89 of 94 (95%) |
-| X-ray level specificity (caries-free X-rays left clean) | 3 of 11 (27%) |
+| X-rays with caries that got at least one flag | 89 of 94 (95%) |
+| Caries-free X-rays left clean | 3 of 11 (27%) |
 
-![Training curve](docs/training_curve.png)
-
-**Reading these honestly**
-- The model rarely misses a mouth that has caries (95%), but it misses about 4 in 10 individual lesions.
-- It raises almost 2 false alarms per X-ray, and it flagged 8 of the 11 caries-free X-rays. That is exactly the overtreatment risk this project set out to measure. Only 11 test X-rays were caries-free, so the specificity estimate is very uncertain.
-- Lesion metrics treat caries and deep caries together. Per-class results are a next step.
+**Reading these honestly.** The model rarely misses a mouth that has caries, but it misses about 4 in 10 individual lesions and raises almost 2 false alarms per X-ray. It flagged 8 of the 11 caries-free X-rays. That is the overtreatment risk this project set out to measure. Only 11 test X-rays were caries-free, so that last number is very uncertain. Lesion metrics count caries and deep caries together; per-class results are on the roadmap.
 
 ### Error analysis
 _In progress: each false alarm and miss in the test gallery is being tagged by likely cause (cervical burnout, radiolucent restoration, overlapping contacts, other)._
 
-## Limitations
-- Panoramic X-rays are not the clinical standard for caries; bitewings are. Results do not transfer to bitewings.
-- Panoramics show lesion depth poorly, so the watch/drill split is a research suggestion, not a treatment recommendation.
-- Labels come from a small number of annotators, and caries labeling has well-documented disagreement between examiners.
-- Short training run and a small test set.
+## Tests
 
-## Run it
-Easiest: open `notebooks/carry_colab.ipynb` in Google Colab with a T4 GPU and choose Runtime > Run all. Outputs save to Google Drive.
-
-Locally:
 ```bash
-pip install -r requirements.txt
-python src/prepare_dentex.py --dentex-root /path/to/DENTEX --out data/yolo --mode two
-python src/train.py --data data/yolo/data.yaml --device 0 --time 0.6
-python src/evaluate.py --weights runs/detect/runs/caries_two/weights/best.pt --data data/yolo/data.yaml
+pip install pytest
+pytest
 ```
-Demo: copy `best.pt` into `app/` and run `python app/app.py`.
 
-## Citation
-Hamamci, I. E., et al. DENTEX: Dental Enumeration and Tooth Pathosis Detection Benchmark for Panoramic X-ray. arXiv:2305.19112 (2023).
+The tests run against `tests/make_fake_dentex.py`, which builds a small fake dataset with the same folder layout and three-label JSON as DENTEX, so they need no GPU, no PyTorch and no real X-rays. They check that every image lands in exactly one split, that only caries and deep caries are kept, that boxes are normalized, and that an unrelated image with the same file name is never picked up.
+
+## Roadmap
+
+- Finish the false-alarm audit and report causes
+- Per-class results: how well it separates Watch from Drill
+- Tooth numbering (DENTEX has FDI labels), so output reads "deep caries on 36" instead of a box
+- Longer training and a larger model
+- Bitewing X-rays, the clinical standard for caries
+
+## Limitations
+
+- Panoramics are not the clinical standard for caries; bitewings are. Results do not transfer to bitewings.
+- Labels come from a small number of annotators, and dentists disagree on caries more than on most findings.
+- 30 minutes of training on 495 images, and a small test set.
+
+## Data and citation
+
+DENTEX: Hamamci, I. E., et al. *DENTEX: Dental Enumeration and Tooth Pathosis Detection Benchmark for Panoramic X-ray.* arXiv:2305.19112 (2023). Panoramic X-rays from three institutions, CC BY-NC-SA 4.0. Carry uses the 705 X-rays with diagnosis labels (2,189 caries and 578 deep caries boxes).
 
 ## License
-Code: MIT. The DENTEX data and any model weights trained on it fall under CC BY-NC-SA 4.0 (non-commercial, share-alike), which is why weights are not committed here.
+
+Code: MIT. DENTEX data, and any weights or images derived from it: CC BY-NC-SA 4.0.
