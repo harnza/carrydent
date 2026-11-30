@@ -37,6 +37,8 @@ It also reports honestly how often the model raises false alarms, because a fals
 | X-ray level sensitivity (X-rays with caries that got at least one flag) | 89 of 94 (95%) |
 | X-ray level specificity (caries-free X-rays left clean) | 3 of 11 (27%) |
 
+![Training curve](docs/training_curve.png)
+
 **Reading these honestly**
 - The model rarely misses a mouth that has caries (95%), but it misses about 4 in 10 individual lesions.
 - It raises almost 2 false alarms per X-ray, and it flagged 8 of the 11 caries-free X-rays. That is exactly the overtreatment risk this project set out to measure. Only 11 test X-rays were caries-free, so the specificity estimate is very uncertain.
