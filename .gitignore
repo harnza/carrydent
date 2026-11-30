@@ -1,0 +1,6 @@
+data/
+runs/
+results/
+fake_dentex/
+*.pt
+__pycache__/
