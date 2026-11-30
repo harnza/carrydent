@@ -2,8 +2,7 @@
 
 **Caries detection and watch-or-drill triage on panoramic dental X-rays.**
 
-A deep learning model that flags suspected carious lesions on panoramic radiographs and sorts each one by severity: shallow caries (a candidate to monitor or remineralize) versus deep caries (a candidate for restorative evaluation). Trained on the public DENTEX dataset (MICCAI 2023). Built by Hamza Asdairi, pre-dental, Biochemistry @ Thomas Jefferson University.
-
+A deep learning model that flags suspected carious lesions on panoramic radiographs and sorts each one by severity: shallow caries (a candidate to monitor or remineralize) versus deep caries (a candidate for restorative evaluation). Trained on the public DENTEX dataset (MICCAI 2023).
 > Educational research project. Not a medical device and not a diagnostic tool.
 
 ## Why
