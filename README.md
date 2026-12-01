@@ -5,6 +5,8 @@ Find suspected caries on panoramic dental X-rays and sort each lesion into **Wat
 ### [Try it live in your browser](https://huggingface.co/spaces/hamzaasdairi/carry)
 Nothing to install. Your X-ray never leaves your device: the model runs inside the page.
 
+![Carry reading a panoramic X-ray: 7 Watch and 2 Drill lesions flagged](docs/img/demo_conf_045.jpg)
+
 Commercial dental AI now reads X-rays in thousands of offices, and the most common complaint from dentists is false alarms: cervical burnout, radiolucent fillings and overlapping contacts flagged as decay. A false alarm in a dental chair can turn into a filling. Carry is an open model trained on the public DENTEX dataset, with its false alarms measured and reported rather than hidden.
 
 > Educational research project. Not a medical device and not a diagnostic tool.
@@ -19,7 +21,24 @@ Commercial dental AI now reads X-rays in thousands of offices, and the most comm
    - **Red box, Drill**: suspected deep caries, the kind often restored.
    - The number on each box is the model's confidence, from 0 to 1.
    - The **Findings** panel counts Watch and Drill lesions and lists each one.
-5. Move the **Sensitivity** slider to change how confident the model must be before it flags a lesion. Lower catches more lesions and more false alarms. Higher flags less but misses more.
+5. Move the **Minimum confidence** slider to choose how sure the model must be before it flags a lesion (see below).
+
+### The minimum confidence slider
+
+The model gives every possible lesion a confidence score from 0 to 1. The slider sets the cut-off: only lesions scoring at or above it are drawn. The same X-ray at two settings:
+
+| Minimum confidence 0.45 | Minimum confidence 0.90 |
+|---|---|
+| ![9 lesions flagged at 0.45](docs/img/demo_conf_045.jpg) | ![1 lesion flagged at 0.90](docs/img/demo_conf_090.jpg) |
+| 9 flagged: 7 Watch, 2 Drill | 1 flagged: the deep lesion it is surest about (0.96) |
+
+*(These screenshots show the slider's earlier label, "Sensitivity".)*
+
+- **Lower it** to catch more lesions. You also get more false alarms, and neighboring boxes start to overlap, as on the upper left teeth above.
+- **Raise it** to keep only what the model is surest about. Fewer false alarms, but real lesions disappear.
+- **0.25** is the default, and the setting used for the test results below: about 6 in 10 lesions found, about 2 false alarms per X-ray.
+
+This X-ray is from the held-out test set, and the DENTEX dentists marked 9 lesions on it. No setting is right for every case. That trade-off between missing decay and over-calling it is the overtreatment question this project is about.
 
 **Rules for reading the output**
 - It is a research demo, not a diagnosis. Never use it to decide on treatment.

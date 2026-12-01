@@ -149,9 +149,9 @@
       </div>
       <ul class="findings" id="list"></ul>
       <div class="sens">
-        <label for="thr">Sensitivity <span id="thrVal">0.25</span></label>
+        <label for="thr">Minimum confidence <span id="thrVal">0.25</span></label>
         <input type="range" id="thr" min="0.05" max="0.9" step="0.05" value="0.25">
-        <p>The lowest confidence the model needs before it flags a lesion. Lower it to catch more, at the cost of more false alarms.</p>
+        <p>How sure the model must be before it flags a lesion. Lower catches more lesions and more false alarms; higher shows only the ones it is surest about.</p>
       </div>
       <div class="key">
         <p><span class="sw" style="border-color:var(--watch)"></span>Watch: shallow caries, often monitored or remineralized</p>
@@ -277,7 +277,7 @@ function draw() {
   }
   $("nWatch").textContent = counts[0];
   $("nDrill").textContent = counts[1];
-  $("list").innerHTML = analyzed && !items.length ? "<li>Nothing flagged at this sensitivity.</li>" : items.join("");
+  $("list").innerHTML = analyzed && !items.length ? "<li>Nothing flagged at this minimum confidence.</li>" : items.join("");
 }
 
 function loadImage(src, cross) {
