@@ -1,6 +1,6 @@
-// Node tests for web/carry-core.js. Run: node tests/test_carry_core.js
+// Node tests for docs/carry-core.js. Run: node tests/test_carry_core.js
 const assert = require("assert");
-const C = require("../web/carry-core.js");
+const C = require("../docs/carry-core.js");
 
 // letterbox: a 2000x1000 panoramic scales by 0.512, padded top and bottom
 let lb = C.letterbox(2000, 1000);

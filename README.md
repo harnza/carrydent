@@ -2,11 +2,51 @@
 
 Find suspected caries on panoramic dental X-rays and sort each lesion into **Watch** (shallow caries) or **Drill** (deep caries).
 
+**[Try it in your browser](https://harnza.github.io/Carry-Caries/)** (nothing to install; your X-ray never leaves your device)
+
+![Carry flagging caries on a panoramic X-ray](docs/img/example_1_result.jpg)
+
 Commercial dental AI now reads X-rays in thousands of offices, and the most common complaint from dentists is false alarms: cervical burnout, radiolucent fillings and overlapping contacts flagged as decay. A false alarm in a dental chair can turn into a filling. Carry is an open model trained on the public DENTEX dataset, with its false alarms measured and reported rather than hidden.
 
 > Educational research project. Not a medical device and not a diagnostic tool.
 
-![Training curve](docs/training_curve.png)
+## What it looks like
+
+Orange boxes are **Watch** (shallow caries), red boxes are **Drill** (deep caries), each with the model's confidence. All X-rays below are from the held-out test set, which the model never saw during training.
+
+![Example 2](docs/img/example_2_result.jpg)
+
+![Example 3](docs/img/example_3_result.jpg)
+
+**Model vs. dentist.** Green boxes are the lesions the DENTEX dentists marked; red boxes are the model's. Here it found all 9 marked lesions and added 3 false alarms, which is the trade-off this project measures.
+
+![Dentist boxes in green, model boxes in red](docs/img/dentist_vs_model.jpg)
+
+**Where it struggles.** On this X-ray the dentists marked 10 lesions and the model found 2. Misses like this are why recall is about 0.53.
+
+![An X-ray where the model missed most lesions](docs/img/missed_lesions.jpg)
+
+## Run the website
+
+The demo is a single static page. The model runs inside the visitor's browser with [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/), so there is no server and nothing to install.
+
+**Use it:** open [harnza.github.io/Carry-Caries](https://harnza.github.io/Carry-Caries/), click an example X-ray or upload your own (PNG or JPG). The first visit downloads the model once (about 40 MB). After that each X-ray takes a few seconds, longer on phones. The sensitivity slider changes how confident the model must be before it flags a lesion.
+
+**Run it on your own computer:**
+
+```bash
+git clone https://github.com/harnza/Carry-Caries.git
+cd Carry-Caries/docs
+python -m http.server 8000
+```
+
+Then open http://localhost:8000. Opening `index.html` directly as a file does not work, because browsers block it from loading the model file.
+
+**Publish your own copy:**
+- *GitHub Pages:* fork the repo, then Settings > Pages > Deploy from a branch > `main`, folder `/docs` > Save. It goes live at `https://<your-username>.github.io/Carry-Caries/` in a minute or two.
+- *Hugging Face:* create a free **static** Space and upload the contents of `docs/` (`index.html`, `carry-core.js`, `carry.onnx`, `examples/`).
+
+**Use a model you trained yourself:** export it with `YOLO("best.pt").export(format="onnx", imgsz=1024, opset=12, simplify=True)` and replace `docs/carry.onnx`.
 
 ## Install
 
@@ -46,9 +86,7 @@ for box, conf, cls in zip(r.boxes.xyxy, r.boxes.conf, r.boxes.cls):
 
 Each line is one suspected lesion: `Watch` or `Drill`, the confidence, and the box corners in pixels.
 
-**Demo app:** copy `best.pt` into `space/` and run `python space/app.py`. The same app is set up for Hugging Face Spaces (`notebooks/carry_deploy_space.ipynb` publishes it).
-
-Trained weights are not committed: they are derived from DENTEX, which is licensed non-commercial share-alike.
+The trained model is in `docs/carry.onnx` (ONNX format, used by the website). It is derived from DENTEX, so it carries the same non-commercial share-alike license.
 
 ## What it handles
 
@@ -85,6 +123,8 @@ Held-out test set: 105 X-rays, 399 lesions, never seen during training.
 | X-rays with caries that got at least one flag | 89 of 94 (95%) |
 | Caries-free X-rays left clean | 3 of 11 (27%) |
 
+![Training curve](docs/training_curve.png)
+
 **Reading these honestly.** The model rarely misses a mouth that has caries, but it misses about 4 in 10 individual lesions and raises almost 2 false alarms per X-ray. It flagged 8 of the 11 caries-free X-rays. That is the overtreatment risk this project set out to measure. Only 11 test X-rays were caries-free, so that last number is very uncertain. Lesion metrics count caries and deep caries together; per-class results are on the roadmap.
 
 ### Error analysis
@@ -95,9 +135,10 @@ _In progress: each false alarm and miss in the test gallery is being tagged by l
 ```bash
 pip install pytest
 pytest
+node tests/test_carry_core.js
 ```
 
-The tests run against `tests/make_fake_dentex.py`, which builds a small fake dataset with the same folder layout and three-label JSON as DENTEX, so they need no GPU, no PyTorch and no real X-rays. They check that every image lands in exactly one split, that only caries and deep caries are kept, that boxes are normalized, and that an unrelated image with the same file name is never picked up.
+The tests run against `tests/make_fake_dentex.py`, which builds a small fake dataset with the same folder layout and three-label JSON as DENTEX, so they need no GPU, no PyTorch and no real X-rays. They check that every image lands in exactly one split, that only caries and deep caries are kept, that boxes are normalized, and that an unrelated image with the same file name is never picked up. `test_carry_core.js` checks the website's box decoding: letterbox geometry, mapping boxes back to the original X-ray, and per-class duplicate removal.
 
 ## Roadmap
 
@@ -119,4 +160,4 @@ DENTEX: Hamamci, I. E., et al. *DENTEX: Dental Enumeration and Tooth Pathosis De
 
 ## License
 
-Code: MIT. DENTEX data, and any weights or images derived from it: CC BY-NC-SA 4.0.
+Code: MIT. DENTEX data, and the model (`docs/carry.onnx`) and X-ray images derived from it: CC BY-NC-SA 4.0 (non-commercial, share-alike).
